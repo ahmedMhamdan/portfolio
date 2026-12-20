@@ -2,7 +2,7 @@
 
 ## How To Read This Plan
 
-This is the build plan for Ahmed Hamdan's portfolio at `ahmedmhamdan.github.io`. It is written for two readers: Ahmed, to understand the whole project and approve its choices, and a fresh coding session (terminal Codex or Claude Code), to implement it without any chat history.
+This is the build plan for Ahmed Hamdan's portfolio at [ahmedhamdan.pages.dev](https://ahmedhamdan.pages.dev/). Cloudflare Pages became the primary host on 2026-12-20. The phase history below records earlier deployments to GitHub Pages.
 
 - **Status:** active. The direction, stack, hosting and scope were approved on 2026-11-18. Phase 0 (scaffold) is done. Ahmed has not yet reviewed this plan text line by line; if anything here contradicts what he says, his word wins and this file gets updated.
 - **Copies:** this file (`docs/PLAN.md`) is the working copy inside the repository. Ahmed's private planning vault keeps the same plan as plan 009.
@@ -15,7 +15,7 @@ Ahmed wants a portfolio people remember after one visit. Most developer portfoli
 
 You navigate by tuning. Each band is a section (ME, WORK, SECURITY, POETRY, CONTACT), and each printed station on the dial is a real page with its own URL. Between stations you hear static and see noise; on a station the signal locks, the text decodes out of the static, and the music in the "What I listen to" player plays through the radio, filtered while you tune and clear when locked.
 
-The implementation is a static Astro site with TypeScript. Every station is plain, readable HTML first (search engines, screen readers and no-JS visitors get everything); the radio, wall and audio are small framework-free scripts that enhance it. It deploys free to GitHub Pages, manually.
+The implementation is a static Astro site with TypeScript. Every station is plain, readable HTML first (search engines, screen readers and no-JS visitors get everything). Small framework-free scripts add the radio, wall and audio. Releases to Cloudflare Pages are manual.
 
 ## Problem And Context
 
@@ -81,7 +81,7 @@ Graduation is close and applications are starting. A portfolio is needed before 
 - The radio object, LED wall, content panel, music player and dial sound effects as in the reference mock.
 - Responsive layouts (desktop, tablet, phone), reduced motion, keyboard, screen-reader support.
 - SEO basics: titles, descriptions, canonical URLs, Open Graph image, sitemap, robots.txt.
-- Manual deployment to GitHub Pages.
+- Manual deployment to Cloudflare Pages.
 
 ### Out Of Scope
 
@@ -113,7 +113,7 @@ Graduation is close and applications are starting. A portfolio is needed before 
 - **FR-11 Contact.** Email, GitHub and LinkedIn stations with real links (`rel="me"`), copyable email.
 - **FR-12 Poems.** Each poem station is a designed piece: typographic layout per poem, line breaks preserved, no text in images.
 - **FR-13 SEO and sharing.** Per-page title and description, canonical, Open Graph image, sitemap.xml, robots.txt, "NO SIGNAL" 404.
-- **FR-14 Deploy.** Manual GitHub Actions deploy to Pages that refuses placeholder content unless explicitly overridden. Done in Phase 0.
+- **FR-14 Deploy.** Manual Cloudflare Pages deployment from `main` with a placeholder check. See [Publish](../README.md#publish).
 
 ### Quality Requirements
 
@@ -181,17 +181,17 @@ One state object (frequency `f`, `target`, nearest station, distance, strength, 
 
 ### Interfaces And Integrations
 
-- No external services. GitHub Actions builds; GitHub Pages hosts.
+- Cloudflare Pages builds and serves the static site. A Pages Function handles byte ranges for audio files only.
 - Browser APIs: Canvas 2D, Web Audio (`AudioContext`, `MediaElementAudioSourceNode`, `BiquadFilterNode`, `AnalyserNode`, `OscillatorNode`), Pointer Events with pointer capture, History API, `matchMedia`, `document.fonts`, Page Visibility, `IntersectionObserver`.
 
 ### Permissions And Trust Boundaries
 
 - All content is authored by Ahmed at build time; no user input reaches the page. The only trust boundary is the public repository: anything committed is public forever, so private material (music, photos not chosen, contact details, coursework) stays out of git until Ahmed approves it.
-- Deploy permissions are limited to the deploy workflow (`pages: write`, `id-token: write`); CI is read-only.
+- Cloudflare uses its GitHub integration to read the repository. CI is read-only. The legacy GitHub Pages workflow can publish only to GitHub Pages.
 
 ### Important Design Decisions
 
-See `docs/DECISIONS.md`. In short: Astro + TypeScript, no UI framework; one page per station with progressive enhancement; panels embedded as templates rather than fetched; a single rAF loop with a shared state object; Canvas 2D (not WebGL) for the wall; GitHub Pages with manual deploys; music held back until rights are clear.
+See `docs/DECISIONS.md` for the architecture and hosting decisions. Cloudflare Pages publishes the static Astro build on request. Each station has its own page. TypeScript enhances navigation with embedded templates, a shared animation loop and a Canvas 2D wall.
 
 ## Implementation Roadmap
 
@@ -277,7 +277,7 @@ Each phase ends with: `npm run check` clean, `npm run build` clean, a browser ch
 
 - **Outcome:** real content, live site.
 - **Dependencies:** content from Ahmed (`docs/CONTENT.md`), music rights decision, code licence decision.
-- **Tasks:** replace every placeholder; optimise photos with `astro:assets` (AVIF/WebP, sizes); design each poem layout with Ahmed; Open Graph image (1200×630, the radio tuned to ABOUT); sitemap and robots.txt; README credits (music credit if used); Pages settings: Source = GitHub Actions; run the deploy workflow; verify the live site; tag `v1.0.0`.
+- **Tasks:** replace every placeholder, optimise photos with `astro:assets` (AVIF/WebP, sizes), design each poem layout with Ahmed, generate the Open Graph image (1200×630, the radio tuned to ABOUT), sitemap and robots.txt, and add README credits (music credit if used). Deploy through Cloudflare Pages, verify the live site and tag `v1.0.0`.
 - **Requirements:** FR-11, FR-12, FR-13, FR-14, QR-10.
 - **Checks:** deploy gate passes without override; live Lighthouse; all links work; share preview renders (Open Graph).
 - **Acceptance:** Ahmed approves the live site. Plan closes.
@@ -326,8 +326,8 @@ Per phase, as listed. Browsers: Chrome, Firefox, Safari (or WebKit through Playw
 ## Data Migration, Rollout, And Rollback
 
 - No data migration.
-- **Rollout:** deploy manually from the Actions tab after Phase 6 (earlier preview deploys are allowed with `allow_placeholders` if Ahmed wants to share progress). Before the first deploy, set Settings → Pages → Source to "GitHub Actions" so GitHub does not publish the raw repository with Jekyll.
-- **Rollback:** re-run the deploy workflow on the previous tag or commit (workflow_dispatch lets you pick the ref), or unpublish the site from Settings → Pages.
+- Release manually through Cloudflare Pages project `ahmedhamdan` using [the release steps](../README.md#publish).
+- Roll back by restoring a previous successful production deployment in Cloudflare Pages.
 
 ## Risks And Mitigations
 
@@ -344,7 +344,7 @@ Per phase, as listed. Browsers: Chrome, Firefox, Safari (or WebKit through Playw
 
 ## Assumptions
 
-- GitHub Pages free hosting is enough (static, low traffic).
+- The site fits the Cloudflare Pages static file limits. Only audio requests use the Pages Functions allowance.
 - Ahmed will supply real content before launch; the site can be built fully with placeholders until then.
 - The mock's numbers (easing, AFC, lock, wall rates) are the target feel; small tuning is allowed if it feels better and Ahmed agrees.
 
@@ -363,12 +363,12 @@ Per phase, as listed. Browsers: Chrome, Firefox, Safari (or WebKit through Playw
 
 ## Decisions
 
-Recorded in `docs/DECISIONS.md` (newest first). Key ones: the Transmission radio concept; the seven-segment LED radio on the left with the Family Radio dial; the LED wall on the right; the station list; no nickname and "cybersecurity graduate" wording; Gaza only in ME; English first, Arabic-ready; Astro + TypeScript without React; GitHub Pages user site, public repository, manual deploys; the music held back until its rights are clear.
+See `docs/DECISIONS.md` (newest first) for the radio concept, station list, identity and copy rules, language support, stack, hosting and music decisions.
 
 ## Dependencies And Prerequisites
 
 - Node ≥ 22.23.4 (24 recommended), npm.
-- GitHub account `ahmedMhamdan` with Pages enabled (Source: GitHub Actions) before the first deploy.
+- Cloudflare Pages project `ahmedhamdan` connected to the GitHub repository.
 - Fonts already in the repo: DSEG (OFL-1.1) and Barlow Semi Condensed (OFL-1.1, Fontsource).
 - Content from Ahmed for Phase 6.
 

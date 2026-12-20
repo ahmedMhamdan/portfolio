@@ -6,7 +6,7 @@ Canonical instructions for any coding agent (Codex, Claude Code, others) working
 
 The personal portfolio of **Ahmed Hamdan**, a cybersecurity graduate and full-stack developer (Laravel + React) who also writes poetry. The site is a radio: a full physical radio on the left (seven-segment LED display, a five-band FM dial from 88 to 108 MHz printed on six lines (WORK takes two), a tuning knob, a speaker), and a full-bleed LED wall plus content panel on the right. Tuning the dial is the navigation. Each station is a real static page.
 
-Live URL (after the first manual deploy): https://ahmedmhamdan.github.io
+Live URL https://ahmedhamdan.pages.dev/ (Cloudflare Pages). The original GitHub Pages site stays online for existing links.
 
 ## Read before working
 
@@ -93,7 +93,8 @@ public/fonts/              DSEG7 Classic Bold woff2 + SIL OFL licence (keep the 
 tools/make-radiodot.py     builds RadioDot.woff2 from the wall's glyphs in src/scripts/ledfont.ts (Python, fonttools + brotli)
 public/papers/             the research PDF RESEARCH links to (Ahmed's own, published at his request)
 docs/                      plan, design contract, reference mock, content inventory, decisions
-.github/workflows/         ci.yml (every push), deploy.yml (manual only)
+functions/audio/[file].ts  Cloudflare Pages byte ranges for static songs, so browsers can seek
+.github/workflows/         ci.yml (every push), deploy.yml (legacy GitHub Pages site, manual only)
 ```
 
 Client modules load from one `<script>` in `RadioLayout.astro` (entry `src/scripts/main.ts`); each returns a render function that reports whether it still needs frames. Sound and the player start only when the page has a player. Keep them framework-free TypeScript.
@@ -131,7 +132,7 @@ Client modules load from one `<script>` in `RadioLayout.astro` (entry `src/scrip
 
 - Build phase by phase from `docs/PLAN.md`. Each phase ends with `npm run check`, `npm test` and `npm run build` passing and a browser check of the affected stations.
 - Commit and push only when Ahmed asks. Use clear conventional messages (`feat(radio): ...`, `docs: ...`).
-- Deploy is manual: Actions tab → "Deploy to GitHub Pages" → Run workflow. It refuses to deploy while any station has `placeholder: true` unless `allow_placeholders` is ticked.
+- Deploy manually from `main` through Cloudflare Pages project `ahmedhamdan` (see README). The build refuses `placeholder: true` anywhere under `src/content/`. Only deploy from tracked files because local `dist/` can include private audio. The GitHub Pages workflow updates only the old address.
 - Record new decisions in `docs/DECISIONS.md` (newest first) and update `docs/CONTENT.md` when content arrives.
 - Audit note: Phase 0 saw a picomatch ReDoS advisory in build tooling (static output unaffected); on 2026-11-19 `npm audit` reports 0 vulnerabilities. If it returns, do not run `npm audit fix --force` (it downgrades Astro); re-check when Astro updates.
 
@@ -146,4 +147,4 @@ Full documentation: https://docs.astro.build
 - [Images](https://docs.astro.build/en/guides/images/)
 - [Styling](https://docs.astro.build/en/guides/styling/)
 - [Internationalization](https://docs.astro.build/en/guides/internationalization/)
-- [Deploy to GitHub Pages](https://docs.astro.build/en/guides/deploy/github/)
+- [Deploy to Cloudflare](https://docs.astro.build/en/guides/deploy/cloudflare/)

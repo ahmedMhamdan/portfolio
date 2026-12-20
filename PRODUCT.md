@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Astro 7 (static output, one real HTML page per station) + TypeScript. Content as Markdown in an Astro content collection. The radio, LED wall and audio are vanilla TypeScript modules (Canvas 2D, Web Audio, Pointer Events) shipped as small client scripts. No React or other UI framework runtime. Hosting: GitHub Pages user site (https://ahmedmhamdan.github.io); a custom domain may come later.
+Astro 7 (static output, one real HTML page per station) + TypeScript. Content as Markdown in an Astro content collection. The radio, LED wall and audio are vanilla TypeScript modules (Canvas 2D, Web Audio, Pointer Events) shipped as small client scripts. No React or other UI framework runtime. Cloudflare Pages hosts https://ahmedhamdan.pages.dev/ and handles byte ranges for static MP3s. A custom domain may come later.
 
 ## Users
 

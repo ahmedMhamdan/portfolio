@@ -2,6 +2,14 @@
 
 Newest first. Each entry: context, decision, rationale, consequences. Do not reopen a decision without Ahmed.
 
+## 2026-12-20 — Cloudflare Pages hosts the portfolio
+
+Ahmed wanted hosting and releases independent of GitHub Actions. Cloudflare Pages serves https://ahmedhamdan.pages.dev/ from project `ahmedhamdan`. The GitHub profile links there. GitHub owns the original `github.io` address, so the previous deployment stays available for existing links. No custom domain or DNS change was needed.
+
+Releases remain manual. Cloudflare fetches `main`, checks for placeholders, runs the checks and tests with Node 24, builds the site and publishes `dist/`. A GitHub outage can delay a new build while Cloudflare continues serving the last successful deployment. GitHub Actions still runs CI. See [the release steps](../README.md#publish).
+
+Cloudflare returned the whole MP3 on a byte-range request. Music played, but seeking failed in Chrome. A Pages Function on `/audio/[file]` serves partial responses from the same static files. The rest of the site is served directly. There is no change to the playlist or radio UI.
+
 ## 2026-12-13: Ko-fi beside the player
 
 Ahmed chose the matte key in the footer of every station (option A). It sits beside the music player where space allows and above it on smaller screens. It uses the supplied Ko-fi cup, a translated HTML label and a direct link in a new tab so the music can keep playing. The existing Poetry link stays in the introduction. No widget or third-party requests are needed to display the button.

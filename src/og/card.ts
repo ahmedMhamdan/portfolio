@@ -197,7 +197,7 @@ export interface CardStation {
   freq?: number;
   /** The LCD's key, at most nine characters ("ELANCER", "REACH ME"). */
   key: string;
-  /** The page's address without the scheme: "ahmedmhamdan.github.io/work/elancer". */
+  /** The page's address without the scheme, e.g. "ahmedhamdan.pages.dev/work/elancer". */
   address: string;
   name: string;
   role: string;
