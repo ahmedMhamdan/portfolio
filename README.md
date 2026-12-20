@@ -20,7 +20,7 @@ npm run build
 
 ## Publish
 
-Cloudflare Pages serves the site at **https://ahmedhamdan.pages.dev/**. It builds the `main` branch of this repository on request. GitHub Actions runs CI independently. The previous GitHub Pages address remains available for older links.
+Cloudflare Pages serves the site at **https://ahmedhamdan.pages.dev/**. It checks and builds `main` on request. GitHub Actions and GitHub Pages are disabled for this repository.
 
 1. Push the reviewed changes to `main`. Leave automatic production and preview deployments disabled.
 2. Request a production build of `main` in the Cloudflare Pages project `ahmedhamdan`. The [Pages API](https://developers.cloudflare.com/api/resources/pages/subresources/projects/subresources/deployments/methods/create/) accepts a multipart `branch=main` field at `POST /accounts/{account_id}/pages/projects/ahmedhamdan/deployments`.

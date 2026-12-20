@@ -10,7 +10,7 @@ facts:
   - { label: Built with, value: 'Astro 7, TypeScript' }
   - { label: In the browser, value: 'Canvas 2D, Web Audio, Pointer Events' }
   - { label: Script, value: 'About 31 KB gzipped, no framework' }
-  - { label: Source, value: 'github.com/ahmedMhamdan/ahmedMhamdan.github.io', href: 'https://github.com/ahmedMhamdan/ahmedMhamdan.github.io' }
+  - { label: Source, value: 'github.com/ahmedMhamdan/portfolio', href: 'https://github.com/ahmedMhamdan/portfolio' }
 checked: Checked against the site's code on 7 December 2026.
 ---
 
@@ -20,7 +20,7 @@ Every station is a real page with its own address, built ahead of time. The dial
 
 With the script, tuning never loads a page. Every page carries the other stations' panels as inert `<template>` elements. When the needle locks on a station, its panel swaps in and the address bar follows with `history.pushState`. The browser's back and forward buttons turn the dial.
 
-**In the code.** [Program.astro](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/components/Program.astro), [panel.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/panel.ts), [tuner.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/tuner.ts).
+**In the code.** [Program.astro](https://github.com/ahmedMhamdan/portfolio/blob/main/src/components/Program.astro), [panel.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/panel.ts), [tuner.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/tuner.ts).
 
 ## The tuning model
 
@@ -31,7 +31,7 @@ With the script, tuning never loads a page. Every page carries the other station
 - Stations stand at least 0.8 MHz apart, twice the reach of AFC and a margin, so two stations never pull at the needle at once. The build fails if they are closer.
 - One turn of the knob is 2 MHz. On the focused knob the arrow keys move 0.1 MHz, and the keys 1 to 5 jump to a band.
 
-**In the code.** [dial.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/dial.ts), [tuning.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/tuning.ts) and its unit tests, [tuning.test.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/tuning.test.ts).
+**In the code.** [dial.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/dial.ts), [tuning.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/tuning.ts) and its unit tests, [tuning.test.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/tuning.test.ts).
 
 ## The LED wall
 
@@ -40,7 +40,7 @@ With the script, tuning never loads a page. Every page carries the other station
 - Each band has its own animation. A station with a picture shows it as an LED billboard, sampled from a copy 320 pixels wide; PHOTOS, CAPRI and JARVIS play scenes instead.
 - It draws about 30 frames a second, and stops while it is off screen or the tab is hidden.
 
-**In the code.** [wall.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/wall.ts), [ledfont.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/ledfont.ts).
+**In the code.** [wall.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/wall.ts), [ledfont.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/ledfont.ts).
 
 ## The sound
 
@@ -51,7 +51,7 @@ The music plays through the radio, built with Web Audio:
 - Every change glides, so the filters never click, and a value is only sent when its target moves, so a radio at rest costs nothing.
 - Browsers play sound only after a click or a tap. The power button on the first page is that click, so the radio and the first song come on together.
 
-**In the code.** [audio.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/audio.ts), [sound.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/sound.ts) and its unit tests.
+**In the code.** [audio.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/audio.ts), [sound.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/sound.ts) and its unit tests.
 
 ## Light on purpose
 
@@ -59,7 +59,7 @@ The music plays through the radio, built with Web Audio:
 - The parts that move while tuning (the LCD, the needle, the knobs' grips, the antenna) have their own layers, so the browser never redraws the radio's case under them.
 - No framework: the whole script is about 31 KB gzipped.
 
-**In the code.** [main.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/main.ts), [state.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/state.ts).
+**In the code.** [main.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/main.ts), [state.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/state.ts).
 
 ## Readable first
 

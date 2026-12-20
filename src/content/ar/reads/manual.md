@@ -20,7 +20,7 @@ checked: راجعته على كود الموقع بتاريخ 7 كانون ال�
 
 ومع السكربت، التوليف عمره ما بيحمّل صفحة. كل صفحة شايلة لوحات المحطات التانية كعناصر `<template>` نايمة. لما المؤشر يثبت على محطة، لوحتها بتدخل مكان اللي قبلها، وشريط العنوان بيلحقها بـ `history.pushState`. وأزرار الرجوع والتقديم بالمتصفح بتلفّ القرص.
 
-**بالكود.** [Program.astro](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/components/Program.astro)، [panel.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/panel.ts)، [tuner.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/tuner.ts).
+**بالكود.** [Program.astro](https://github.com/ahmedMhamdan/portfolio/blob/main/src/components/Program.astro)، [panel.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/panel.ts)، [tuner.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/tuner.ts).
 
 ## كيف بيصير التوليف
 
@@ -31,7 +31,7 @@ checked: راجعته على كود الموقع بتاريخ 7 كانون ال�
 - المحطات بعيدة عن بعض 0.8 MHz على الأقل، يعني ضعف مدى الـ AFC وزيادة، عشان ما تشدّ محطتين المؤشر بنفس الوقت. والبناء بيفشل إذا قرّبوا أكتر.
 - لفّة وحدة للمقبض بتساوي 2 MHz. ولما يكون الفوكس عالمقبض، الأسهم بتحرّك 0.1 MHz، والأرقام من 1 لـ 5 بتنطّ لقسم.
 
-**بالكود.** [dial.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/dial.ts)، [tuning.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/tuning.ts) والـ unit tests تبعته، [tuning.test.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/tuning.test.ts).
+**بالكود.** [dial.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/dial.ts)، [tuning.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/tuning.ts) والـ unit tests تبعته، [tuning.test.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/tuning.test.ts).
 
 ## شاشة الـ LED
 
@@ -40,7 +40,7 @@ checked: راجعته على كود الموقع بتاريخ 7 كانون ال�
 - كل قسم إله أنيميشن خاص فيه. المحطة اللي إلها صورة بتعرضها كلوحة إعلانات LED، مأخوذة من نسخة عرضها 320 بكسل؛ وصوري وكابري وجارفيس بيعرضوا مشاهد بدالها.
 - بترسم حوالي 30 فريم بالثانية، وبتوقف لما تكون برّا الشاشة أو لما التاب يكون مخفي.
 
-**بالكود.** [wall.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/wall.ts)، [ledfont.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/ledfont.ts).
+**بالكود.** [wall.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/wall.ts)، [ledfont.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/ledfont.ts).
 
 ## الصوت
 
@@ -51,7 +51,7 @@ checked: راجعته على كود الموقع بتاريخ 7 كانون ال�
 - كل تغيير بيصير بنعومة، فالفلاتر عمرها ما بتطقطق، والقيمة ما بتنبعت إلا لما هدفها يتحرّك، فالراديو وهو واقف ما بيكلّف إشي.
 - المتصفحات ما بتشغّل صوت إلا بعد كليك أو لمسة. زر التشغيل بأول صفحة هو هالكليك، فالراديو وأول أغنية بيشتغلوا مع بعض.
 
-**بالكود.** [audio.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/audio.ts)، [sound.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/lib/sound.ts) والـ unit tests تبعته.
+**بالكود.** [audio.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/audio.ts)، [sound.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/lib/sound.ts) والـ unit tests تبعته.
 
 ## خفيف عن قصد
 
@@ -59,7 +59,7 @@ checked: راجعته على كود الموقع بتاريخ 7 كانون ال�
 - الأجزاء اللي بتتحرك وقت التوليف (الـ LCD، المؤشر، مسكات المقابض، الأنتين) إلها طبقات لحالها، فالمتصفح ما بيرجع يرسم جسم الراديو اللي تحتها.
 - من غير framework: السكربت كله حوالي 31 KB بعد الضغط.
 
-**بالكود.** [main.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/main.ts)، [state.ts](https://github.com/ahmedMhamdan/ahmedMhamdan.github.io/blob/main/src/scripts/state.ts).
+**بالكود.** [main.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/main.ts)، [state.ts](https://github.com/ahmedMhamdan/portfolio/blob/main/src/scripts/state.ts).
 
 ## القراية أول إشي
 

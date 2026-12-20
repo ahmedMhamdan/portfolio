@@ -4,9 +4,11 @@ Newest first. Each entry: context, decision, rationale, consequences. Do not reo
 
 ## 2026-12-20 — Cloudflare Pages hosts the portfolio
 
-Ahmed wanted hosting and releases independent of GitHub Actions. Cloudflare Pages serves https://ahmedhamdan.pages.dev/ from project `ahmedhamdan`. The GitHub profile links there. GitHub owns the original `github.io` address, so the previous deployment stays available for existing links. No custom domain or DNS change was needed.
+Ahmed wanted hosting and releases independent of GitHub Actions. Cloudflare Pages serves https://ahmedhamdan.pages.dev/ from project `ahmedhamdan`. The GitHub profile links there. No custom domain or DNS change was needed.
 
-Releases remain manual. Cloudflare fetches `main`, checks for placeholders, runs the checks and tests with Node 24, builds the site and publishes `dist/`. A GitHub outage can delay a new build while Cloudflare continues serving the last successful deployment. GitHub Actions still runs CI. See [the release steps](../README.md#publish).
+Releases remain manual. Cloudflare fetches `main`, checks for placeholders, runs the checks and tests with Node 24, builds the site and publishes `dist/`. A GitHub outage can delay a new build while Cloudflare continues serving the last successful deployment. See [the release steps](../README.md#publish).
+
+Ahmed asked to retire the old address and stop using GitHub Actions. The repository was renamed to `ahmedMhamdan/portfolio` with its history intact. GitHub Pages and Actions are disabled. The radio manual, console note and Cloudflare project use the renamed repository.
 
 Cloudflare returned the whole MP3 on a byte-range request. Music played, but seeking failed in Chrome. A Pages Function on `/audio/[file]` serves partial responses from the same static files. The rest of the site is served directly. There is no change to the playlist or radio UI.
 
@@ -565,8 +567,8 @@ Ahmed supplied his Ko-fi page for the coffee link in both languages. The hiring 
 ## 2026-11-18: Starter scope and repository
 
 - **Context:** Ahmed approved the design and asked for a repository with starter code and docs, to continue in a fresh session.
-- **Decision:** Public repository `ahmedMhamdan/ahmedMhamdan.github.io` (GitHub Pages user site). Starter = scaffold, content model, readable baseline pages, fonts, CI, a manual deploy workflow with a placeholder gate, docs. The radio itself is built from Phase 1 onward.
-- **Rationale:** A user site gives the clean URL `ahmedmhamdan.github.io` for free; manual deploys keep placeholders off the live site.
+- **Decision:** Public repository (originally a GitHub Pages user site, now `ahmedMhamdan/portfolio`). Starter = scaffold, content model, readable baseline pages, fonts, CI, a manual deploy workflow with a placeholder gate, docs. The radio itself is built from Phase 1 onward.
+- **Rationale:** The original GitHub Pages site provided a free address. Manual deployments kept placeholders off the live site.
 - **Consequences:** Everything committed is public: no music, private photos, personal email or local paths in git. Pages must use "GitHub Actions" as its source before the first deploy.
 
 ## 2026-11-18: Stack: Astro + TypeScript, no React
