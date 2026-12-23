@@ -24,7 +24,7 @@ facts:
   - { label: Languages, value: 'English, Arabic' }
   - { label: Status, value: Live }
 actions:
-  - { label: Play a round, href: 'https://jawla-h6nk.onrender.com/', primary: true }
+  - { label: Play a round, href: 'https://jawlaplay.com/', primary: true }
 ---
 
 Jawla means "round" in Arabic. Two teams share one screen and take turns picking questions from a board of categories, worth 200, 400 and 600 points, and the board keeps the score. It's my startup, and I'm building it with a friend.
