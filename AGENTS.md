@@ -47,6 +47,8 @@ src/
   lib/scale.ts             dial scale geometry shared by Radio.astro (build) and scripts/dial.ts and tuner.ts (run time: the needle, the frequency under a pointer); tests in scale.test.ts
   lib/morse.ts             the hidden station's Morse timeline (marks, letters, what is through at a moment); tests in morse.test.ts
   lib/roll.ts              the timing of a rolling wall picture (ELANCER, JAWLA: in, hold, out, dark); tests in roll.test.ts
+  lib/cloud.ts             the wall's picture as a cloud of lights at different depths that the dial turns: it lines up only at the station's frequency; tests in cloud.test.ts
+  lib/waves.ts             the wall's surface: real waves (the wave equation, one height per LED) from the pointer, a lock and the bass; tests in waves.test.ts
   lib/i18n.ts              the two languages: langOf(url), dir, localPath (/ar/...), englishPath, locales
   lib/bits.ts              dots packed as bits (MSB first, row by row) for the page data; tests in bits.test.ts
   lib/lcd.ts               the Arabic LCD row (54 × 14 dots): the name against the right edge, its searching flicker, the volume; tests in lcd.test.ts
@@ -60,7 +62,7 @@ src/
   scripts/readouts.ts      LCD (and the docked LCD, and VOLUME while it moves), lamps, meter, knob slider, antenna, stage head, speaker cone
   scripts/dock.ts          phones: the LCD docked at the top once the dial scrolls away, seek follow (and the next station's), the panel's height held between stations
   scripts/panel.ts         panel swap from <template>, decode, pixel resolve, static, idle, URL/title/announcement
-  scripts/wall.ts          LED wall: band animations, billboards, the stations' scenes (PHOTOS' camera, CAPRI's face in a chat, JARVIS's growing graph, the hidden station's Morse lamp and tape), noise, ripples, music spectrum, the goodbye at the end of the dial; one canvas pixel per dot, scaled and masked by CSS; its LED colour follows the song
+  scripts/wall.ts          LED wall: band animations, billboards, the stations' scenes (PHOTOS' camera, CAPRI's face in a chat, JARVIS's growing graph, the hidden station's Morse lamp and tape), the cloud the dial turns, the waves over it, noise, music spectrum, the goodbye at the end of the dial; one canvas pixel per dot, scaled and masked by CSS; its LED colour follows the song
   scripts/ledfont.ts       the wall's 5×7 dot-matrix font (1×, or 2×/3× smoothed with Scale2x/Scale3x)
   scripts/audio.ts         Web Audio graph (music through the radio, its fader, static, whistle, lock click, the hidden station's beeps) and its per-frame tick; made when the music first plays
   scripts/player.ts        "What I listen to" playlist: started by the power button or tried at open, else by the first click or tap, with its fades; play/pause, previous/next, the song list, the song's position (a popover of LEDs), marquee, time, DIAL FX, each song's colours, and the volume in the speaker (and the phone's row)

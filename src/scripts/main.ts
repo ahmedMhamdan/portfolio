@@ -229,7 +229,7 @@ function start() {
       else {
         // The hello: the wall's eyes wake up where the sign stood while the radio powers on and tunes in; the
         // panel stays out of the way until they have smiled and faded, then arrives (data-arrive: its plate
-        // fades and rises in, its rows slide in, the station's animation fades in on the wall).
+        // fades and rises in, its rows slide in, the station's picture turns in on the wall).
         s.helloAt = performance.now();
         root.dataset.hello = '';
         window.setTimeout(() => {

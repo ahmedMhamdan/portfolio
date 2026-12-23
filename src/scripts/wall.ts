@@ -2,22 +2,27 @@
 // Each band has its own animation; a station with an image shows it as an LED billboard (ELANCER's and JAWLA's
 // roll down the wall and come round again), and four play a
 // scene instead (PHOTOS a camera, CAPRI her face in a chat, JARVIS a graph that grows, the hidden station its
-// Morse on a lamp and a tape); noise and flickering
-// neighbour columns fill the gaps between stations; the pointer and every
-// lock send ripples; while music plays, an equaliser stands along the foot of the stage. At the end of the
+// Morse on a lamp and a tape). While music plays, an equaliser stands along the foot of the stage. At the end of the
 // dial (the arrow past the last station) the panel steps aside and a pair of LED eyes says goodbye across the
 // whole wall, and again after a pause while the dial stays there. While the radio waits for its power button
 // the wall shows a breathing power sign where the panel stands; the press flashes it and the eyes say hello.
+// Two things happen to every one of those pictures (2026-12-23). The dial turns it: its dots hang at different
+// depths and line up only at the station's own frequency, so tuning takes one picture apart and puts the next
+// together (src/lib/cloud.ts). And the wall has a surface: the pointer, a press, every lock and the music's bass
+// send real waves over it, which light the dark LEDs and bend the picture (src/lib/waves.ts).
 // Numbers: docs/design/direction.md, "LED wall".
 // Drawing: the unlit dots are the CSS background of .program. The canvas has one pixel per LED; CSS scales
 // it up 8× without smoothing and a CSS mask cuts each cell down to its 5×5 dot, so a frame is one
 // putImageData of a few thousand pixels whatever is lit, and none at all when nothing changed.
 // About 30 fps; stops while the wall is off screen or the tab is hidden (QR-04).
-// Reduced motion: one still frame per station, no ripples (QR-03).
+// Reduced motion: one still frame per station, no cloud and no waves (QR-03).
 import { unpack } from '../lib/bits';
+import { CLOUD, createCloud, drawCloud, type Cloud } from '../lib/cloud';
+import { END } from '../lib/dial';
 import { MORSE, morseAt, stillUnits, timeline, type Timeline } from '../lib/morse';
-import { rollAt } from '../lib/roll';
+import { ROLL, rollAt } from '../lib/roll';
 import { rgbOf } from '../lib/sound';
+import { createWaves, type Waves } from '../lib/waves';
 import { ui } from './lang';
 import { dotText, type DotText } from './ledfont';
 import { ARRIVE_MS, HELLO_MS, need, type RadioState } from './state';
@@ -32,8 +37,27 @@ const NAME_SPEED = 15; // cells per second: one cell every second frame
 // Reduced motion: animation time of the still frame per band (ME starts at the name; CONTACT shows a thread
 // of four messages, the last one read).
 const STILL_T = [0, 3, 3, 3, 11.5];
-const MAX_RIPPLES = 12;
-const RIPPLE_GROWTH = 0.045; // cells per ms
+// The wall's surface (waves.ts): how it shows.
+const CREST = 3.4; // a crest's light on the dark LEDs, per unit of height over CREST_FROM
+const CREST_FROM = 0.035; // lower ones only bend the picture: too dim an amber reads as mud
+const CREST_MAX = 0.8;
+const BEND = 7; // LEDs the picture shifts per unit of slope
+const BEND_MAX = 3;
+const DEEP_FRAMES = 40; // drawn frames: longer than anything takes to fade out
+const FLAT = 0.5 / BEND; // a slope too small to shift it by an LED
+const TROUGH = 1.2; // how much a trough dims the picture
+// What drops into it: [width in LEDs, force].
+const WAKE = [2, 0.3]; // the pointer, every WAKE_STEP LEDs along its way
+const WAKE_STEP = 2;
+const PRESS = [2.6, 2.4];
+const ARRIVAL = [4.5, 2.6]; // the signal of a lock, from the radio's side
+const KICK = [3.5, 1.5]; // the music's bass, from the radio's side, at its loudest
+const KICK_GAP_MS = 260;
+const BASIN = 26; // the rows of a laptop's stage, which the sizes above are for: a phone's strip gets smaller, weaker waves
+const KICK_RISE = 0.05; // of full scale: this far over its own recent level, the bass counts as a kick
+// The cloud turns in from this far off (MHz) where the dial does not turn it: after the hello, and when a
+// station's picture has loaded late.
+const TURN_IN = 0.55;
 const SPECTRUM_BINS = 48; // the lowest analyser bins (up to about 8 kHz), mirrored across the width
 const SPECTRUM_V = 0.35; // a bar's LEDs
 const SPECTRUM_TOP = 0.85; // its top LED
@@ -51,12 +75,12 @@ const SHOT_S = 3.2; // PHOTOS' camera: one photo this often
 const FIRE_S = 2.2; // the flash fires this far into each shot (after the lens has focused)
 const EJECT_S = 0.6; // a photo slides out of the camera over this long
 const STILL_CAMERA_S = 5 * SHOT_S + 1; // reduced motion: five photos out, between two shots
-const CAPRI_BUILD_S = 1.2; // CAPRI: her face gathers out of scattered dots over this long, then she chats
-const CAPRI_BLINK_S = 3.7; // she blinks this often
+const CAPRI_BLINK_S = 3.7; // CAPRI blinks this often
 const GLITCH_S = 4.7; // and glitches this often, for GLITCH_LEN_S
 const GLITCH_LEN_S = 0.22;
 const NOTE_S = 0.13; // JARVIS: a new note this often (the hubs come first, HUB_S apart)
 const HUB_S = 0.3;
+const FIRST_NOTES = 14; // the graph that lines up as the dial comes near; it grows on from there once locked
 const NOTE_FLY_S = 0.5; // a note's flight in from the radio's side
 const LINK_DIM = 0.16; // a settled link; a new one shines brighter and dims over LINK_FRESH_S
 const LINK_FRESH_S = 0.9;
@@ -66,6 +90,9 @@ const RECALL_RUN_S = 1.5;
 // Packed RGB as ImageData stores it (little-endian ABGR, as in every browser): --amber. The LED colour
 // (--lit) comes from the state: the playing song's, gliding over GLIDE_MS like the CSS colours.
 const AMBER = 0x00b0ff;
+// Where a station's id would stand: the eyes' hello and goodbye.
+const HELLO_ID = 'hello';
+const END_ID = 'end';
 const GLIDE_MS = 1200;
 
 // CONTACT's conversation: one message every CHAT_S seconds. It types for CHAT_TYPE_S, opens over CHAT_OPEN_S,
@@ -83,14 +110,6 @@ function hash(n: number): number {
   x = Math.imul(x, 0xc2b2ae35);
   x ^= x >>> 16;
   return (x >>> 0) / 4294967296;
-}
-
-interface Ripple {
-  x: number;
-  y: number;
-  t0: number;
-  s: number;
-  max: number;
 }
 
 interface Billboard {
@@ -120,6 +139,14 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
   let N = 0;
   let red = new Float32Array(0);
   let amber = new Float32Array(0);
+  // What is not part of the picture: the static between stations and the equaliser; and the picture's dots while
+  // the dial turns it, drawn anew every frame (their streaks are their trails).
+  let air = new Float32Array(0);
+  let airAmber = new Float32Array(0);
+  let loose = new Float32Array(0);
+  let looseAmber = new Float32Array(0);
+  let cloud: Cloud | null = null;
+  let waves: Waves | null = null;
   let image: ImageData | null = null;
   let pixels = new Uint32Array(0); // the canvas's pixels: one per cell
 
@@ -133,13 +160,22 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
   let t = 0; // animation clock, seconds
   let drawnAt = -Infinity;
   let locked: RadioState['locked'] | undefined;
-  let revealAt = -1; // billboard reveal start, ms
   let motion = !s.reduceMotion;
   let stillKey = '';
   let dirty = true; // something async arrived (font, image, size): redraw the still frame
   let rnd: () => number = Math.random;
-  const ripples: Ripple[] = [];
-  let lastRipple = 0;
+  let shown = ''; // whose picture is on the wall: the nearest station's id, HELLO_ID or END_ID
+  let fresh = true; // it has not locked since it came near: its scene and its roll have not begun
+  let rollAtMs = 0; // performance.now() when its picture began to roll
+  let turnInAt = -Infinity; // performance.now() when the cloud began to turn in on its own
+  let turnedAt = 0; // MHz off its station when the cloud was last drawn (its streaks start there)
+  let cloudy = false; // this frame's picture is a cloud: its own dots do not show
+  let wakeFrom: { x: number; y: number; at: number } | null = null;
+  let bass = 0; // the bass's recent level, 0..1
+  // Drawn frames left in which the rows below the stage may be lit. Only SECURITY and POETRY & WRITING reach down
+  // there; otherwise a frame leaves those rows (two thirds of a laptop's wall) alone.
+  let deep = 0;
+  let kickAt = -Infinity;
   let pointer = { x: 0, y: 0, at: -Infinity }; // the pointer over the wall, in cells (the goodbye's eyes follow it)
   let end = false; // the dial is at the end of the dial
   let sceneAt = 0; // t when the station's scene began (its last lock)
@@ -198,14 +234,25 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     canvas.style.height = `${H * P}px`;
     red = new Float32Array(N);
     amber = new Float32Array(N);
+    air = new Float32Array(N);
+    airAmber = new Float32Array(N);
+    loose = new Float32Array(N);
+    looseAmber = new Float32Array(N);
+    cloud = createCloud(W, H);
+    waves = createWaves(W, H);
+    waves.resize(STG);
     image = N ? ctx!.createImageData(W, H) : null;
     pixels = image ? new Uint32Array(image.data.buffer) : new Uint32Array(0);
   }
 
   /** The stage's rows, and the music's bars at its foot: the whole wall above the footer at the end of the dial. */
   function setStage() {
+    deep = DEEP_FRAMES; // what stood below its new end fades out
     STG = full ? stageEnd : stagePanel;
     SPEC = Math.min(6, Math.max(2, Math.floor(STG / 4)));
+    // The waves run on the stage, between its edges and the panel's: never under the panel or the footer's text.
+    waves?.resize(STG);
+    for (const B of [air, airAmber]) B.fill(0, STG * W);
   }
 
   // ---- the two intensity buffers: writes keep the brighter value ----
@@ -416,7 +463,7 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
   // far side behind the ones before it: a portrait, a landscape or two friends. Between the stage head and
   // the music's bars; it starts afresh on every lock. ----
   let fired = -1; // the last shot whose flash went off
-  function camera(t: number, w: number, now: number, still: boolean) {
+  function camera(t: number, w: number, still: boolean) {
     const room = STG - SPEC - 1 - TOP;
     if (room < 6) return;
     const bump = room >= 14 ? 2 : 1;
@@ -494,7 +541,7 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     // The flash: a ring out of the window and a short glow over the stage (once per shot).
     if (!still && flash < 0.1 && fired !== shot) {
       fired = shot;
-      ripple(side(x0 + 2 + fw / 2), y0 + fh / 2, now, 1, W * 0.7);
+      drop(side(x0 + 2 + fw / 2), y0 + fh / 2, 2, 1.8);
       for (let y = TOP; y < STG - SPEC; y++) for (let x = 0; x < W; x++) put(amber, x, y, 0.3 * w);
     }
   }
@@ -560,10 +607,10 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
 
   // ---- CAPRI's scene (Ahmed, 2026-12-04: animations, not pictures): Capri herself on the radio's side of the
   // wall, after the poster: an angular mask with two ringed eyes, a crown of spikes and a jagged grin, her head
-  // tilted like a smirk. She gathers out of scattered dots, a digital construct, then chats in the rest of the
+  // tilted like a smirk. She lines up out of loose lights, a digital construct, and chats in the rest of the
   // wall (CONTACT's bubbles): hers in the LED colour, a visitor's in amber. She looks up while she types, talks
   // as her words appear, watches the visitor's bubble, follows the pointer, blinks, and now and then glitches
-  // (rows of her face slip sideways, an amber ghost beside them). Reduced motion: built, a thread of four. ----
+  // (rows of her face slip sideways, an amber ghost beside them). Reduced motion: still, a thread of four. ----
   const pts: number[] = []; // CAPRI's lit cells this frame: x, y, brightness
   function capri(t: number, w: number, still: boolean) {
     const room = STG - SPEC - 1 - TOP;
@@ -584,12 +631,11 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     const cx = chats ? near : Math.round((W - 1) / 2);
     // Centred in the room; on a short stage the brows' tips and the lower lip give way first.
     const ey = TOP + Math.floor((room - used) / 2) + er + 2;
-    const ct = Math.max(0, t - CAPRI_BUILD_S); // the chat's time
-    if (chats && t >= CAPRI_BUILD_S) chat(ct, w, { x: col, w: W - 2 - col });
+    if (chats) chat(t, w, { x: col, w: W - 2 - col });
 
     // Where she looks and what her mouth does follow the chat (her own messages are the even ones).
-    const msg = Math.floor(ct / CHAT_S);
-    const u = ct - msg * CHAT_S;
+    const msg = Math.floor(t / CHAT_S);
+    const u = t - msg * CHAT_S;
     const hers = msg % 2 === 0;
     let look = !hers ? [1, 0.4] : u < CHAT_TYPE_S ? [-0.6, -1] : [0.3, 0.2];
     if (!still && performance.now() - pointer.at < 1500) {
@@ -651,26 +697,15 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
       dot(g1 + 1, y, 0.6);
     }
 
-    // Drawn: gathering out of scattered dots at first; while she glitches, rows slip with an amber ghost.
-    const glitch = !still && t > CAPRI_BUILD_S && t % GLITCH_S < GLITCH_LEN_S;
+    // Drawn: while she glitches, rows slip with an amber ghost.
+    const glitch = !still && t > GLITCH_LEN_S && t % GLITCH_S < GLITCH_LEN_S;
     const frame = Math.floor(t * 30);
     const bottom = STG - SPEC - 1;
     for (let i = 0; i < pts.length; i += 3) {
-      let x = pts[i];
-      let y = pts[i + 1];
-      let v = pts[i + 2] * w;
+      const y = pts[i + 1];
+      const v = pts[i + 2] * w;
       const shift = glitch && hash(frame * 31 + (y >> 1)) < 0.4 ? Math.round((hash(frame * 17 + y) - 0.5) * 8) : 0;
-      x += shift;
-      if (!still && t < CAPRI_BUILD_S) {
-        // Each dot flies in from somewhere on the wall, mostly from the far side, at its own moment.
-        const id = y * W + x;
-        const k = Math.min(1, Math.max(0, (t - hash(id) * 0.6) / 0.55));
-        if (k <= 0) continue;
-        const e = 1 - (1 - k) ** 3;
-        x += (1 - e) * (hash(id * 3 + 1) - 0.25) * W * 0.6;
-        y += (1 - e) * (hash(id * 5 + 2) - 0.5) * room * 1.4;
-        v *= 0.35 + 0.65 * e;
-      }
+      const x = pts[i] + shift;
       if (y < TOP || y > bottom) continue;
       put(red, side(x), y, v);
       if (shift) put(amber, side(x + 1), y, v * 0.5);
@@ -727,9 +762,10 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     return (brain = { key, hubs, notes });
   }
   let recalled = -1; // the last recall whose note rang
-  function graph(t: number, w: number, now: number, still: boolean) {
+  function graph(sec: number, w: number, still: boolean) {
     const { hubs, notes } = brainMap();
     const born = (n: number) => (n < hubs ? n * HUB_S : hubs * HUB_S + (n - hubs) * NOTE_S);
+    const t = sec + born(hubs + FIRST_NOTES);
     const bottom = STG - SPEC - 1;
     const cell = (B: Float32Array, x: number, y: number, v: number) => {
       if (y >= TOP && y <= bottom) put(B, side(x), y, v);
@@ -777,7 +813,7 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     if (k >= 1) {
       if (recalled !== r) {
         recalled = r;
-        ripple(side(notes[b].x), notes[b].y, now, 0.7, 7);
+        drop(side(notes[b].x), notes[b].y, 1.4, 0.9);
       }
       return;
     }
@@ -847,7 +883,7 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     if (words && ink <= W) return { key, R, ring: false, cx: (W - 1) / 2, cy, words, wx: Math.floor((W - ink) / 2), wy };
     return { key, R, ring: true, cx: (W - 1) / 2, cy, words: null, wx: 0, wy: 0 };
   }
-  function powerSign(t: number, still: boolean, now: number, bright = false) {
+  function powerSign(t: number, still: boolean, bright = false) {
     const { R, ring, cx, cy, words, wx, wy } = signBox();
     const phase = (t / BREATH_S) % 1;
     const v = still || bright ? 1 : 0.6 + 0.4 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
@@ -871,31 +907,34 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     if (!still && !bright && n !== breaths) {
       breaths = n;
       // cx is where it stands on screen, in either direction (no side()).
-      if (t > 0.5) ripple(cx, cy, now, 0.35, R * 3.2);
+      if (t > 0.5) drop(cx, cy, Math.max(1.5, R * 0.3), 1);
     }
   }
 
   // ---- the hello (Ahmed, 2026-12-03): the power button pressed, the sign flashes and sends a ring, then the
   // goodbye's eyes wake up where it stood, look left and right, blink and smile, while the radio powers on and
-  // tunes in; then (2026-12-04) the smile fades out, and the panel and the station's animation fade in.
+  // tunes in; then the smile comes apart into loose lights, which turn in as the station's picture while the
+  // panel arrives (2026-12-23; a fade before).
   // Not with reduced motion. ----
   const HELLO_EYES = { open: 0.3, left: [0.4, 0.7], right: [0.78, 1.08], blinks: [[1.16, 1.26]], smile: 1.4, look: [0, 0] };
-  const HELLO_FADE = [1.8, 2.2]; // the smile fades out between these times (s into the eyes)
+  const HELLO_PART = [1.75, HELLO_MS / 1000 - FLASH_S]; // the smile comes apart between these times (s into the eyes)
   let flashed = false;
-  function hello(t: number, now: number) {
+  /** The hello at t (s). Returns how far off the eyes are (MHz), as if the dial were turning them away. */
+  function hello(t: number): number {
     if (t < FLASH_S) {
-      powerSign(0, false, now, true);
+      powerSign(0, false, true);
       if (!flashed) {
         flashed = true;
         const { cx, cy } = signBox();
-        ripple(cx, cy, now, 1, Math.max(W, H) * 0.8);
+        drop(cx, cy, 5, 3);
         for (let y = TOP; y < STG - SPEC; y++) for (let x = 0; x < W; x++) put(amber, x, y, 0.25);
       }
-      return;
+      return 0;
     }
     const et = t - FLASH_S;
-    const k = Math.min(1, Math.max(0, (et - HELLO_FADE[0]) / (HELLO_FADE[1] - HELLO_FADE[0])));
-    eyes(et, signBox().cy, HELLO_EYES, 1 - k * k * (3 - 2 * k));
+    eyes(et, signBox().cy, HELLO_EYES);
+    const k = Math.max(0, (et - HELLO_PART[0]) / (HELLO_PART[1] - HELLO_PART[0]));
+    return -TURN_IN * k * k;
   }
 
   // ---- billboards: the station's image as an LED halftone, computed once per image and wall size ----
@@ -903,9 +942,11 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
   // A logo is fitted whole between the stage head and the music's bars; a picture covers the stage.
   const sample = (img: HTMLImageElement, logo: boolean) =>
     logo ? halftone(img, W, STG, { top: TOP, bottom: STG - SPEC - 1 }) : halftone(img, W, STG);
-  function billboard(src: string, logo: boolean): Float32Array | null {
+  /** The image as LEDs, or null until it is there; it is asked for only once `wanted`. */
+  function billboard(src: string, logo: boolean, wanted: boolean): Float32Array | null {
     let b = billboards.get(src);
     if (!b) {
+      if (!wanted) return null;
       const img = new Image();
       img.decoding = 'async';
       img.src = src;
@@ -917,6 +958,8 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
           entry.v = sample(img, logo);
           entry.size = `${W}x${STG}x${TOP}x${SPEC}`;
         }
+        // Too late for the dial to turn it in: it turns in on its own.
+        if (ok && s.locked?.billboard === src) turnIn(performance.now());
         dirty = true;
         wake();
       };
@@ -932,81 +975,79 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     return b.v;
   }
 
-  function drawBillboard(v: Float32Array, w: number, now: number, full: boolean, roll: boolean) {
-    if (revealAt < 0) revealAt = now;
-    // A rolling picture (ELANCER, JAWLA) slides down into place, holds, slides on down and comes round again
-    // (src/lib/roll.ts); its leading edge comes in as the reveal's amber line. Reduced motion: it stands still.
-    if (roll && !full) {
-      const r = rollAt((now - revealAt) / 1000, STG);
-      if (!r) return;
-      for (let y = Math.max(0, r.off); y < Math.min(STG, STG + r.off); y++)
-        for (let x = 0; x < W; x++) {
-          const b = v[(y - r.off) * W + x];
-          if (b > 0.12) put(red, x, y, b * w);
-        }
-      const edge = r.off + STG - 1;
-      if (r.entering && edge >= 0 && edge < STG) for (let x = 0; x < W; x++) put(amber, x, edge, w * 0.9);
-      return;
-    }
-    const rows = full ? STG : Math.min(STG, ((now - revealAt) / 1000) * 34);
-    for (let y = 0; y < rows; y++)
+  /** The picture on the stage. A rolling one (ELANCER, JAWLA), `sec` seconds into its roll, slides on down out of the
+   * wall and comes round again (src/lib/roll.ts), an amber line at its leading edge; else it stands in place. */
+  function drawBillboard(v: Float32Array, w: number, sec: number | null) {
+    const r = sec === null ? { off: 0, entering: false } : rollAt(sec, STG);
+    if (!r) return;
+    for (let y = Math.max(0, r.off); y < Math.min(STG, STG + r.off); y++)
       for (let x = 0; x < W; x++) {
-        const b = v[y * W + x];
+        const b = v[(y - r.off) * W + x];
         if (b > 0.12) put(red, x, y, b * w);
       }
-    if (rows < STG) for (let x = 0; x < W; x++) put(amber, x, Math.floor(rows), w * 0.9);
+    const edge = r.off + STG - 1;
+    if (r.entering && edge >= 0 && edge < STG) for (let x = 0; x < W; x++) put(amber, x, edge, w * 0.9);
   }
 
-  // ---- between stations: random specks, and flickering columns where the neighbours sit (±2 MHz) ----
+  // ---- between stations, among the cloud's loose lights: random specks, and flickering columns where the
+  // neighbours sit (±2 MHz) ----
   function noise(n: number) {
     if (n <= 0.02) return;
-    for (let i = 0; i < 180 * n; i++) put(red, rnd() * W, rnd() * STG, 0.2 + rnd() * 0.5 * n);
+    const specks = s.reduceMotion ? 180 : 50; // a still frame has no cloud to fill the gap
+    for (let i = 0; i < specks * n; i++) put(air, rnd() * W, rnd() * STG, 0.2 + rnd() * 0.5 * n);
     for (const st of s.stations) {
       const x = ((st.freq - s.f + 2) / 4) * W;
-      if (x >= 0 && x < W) for (let y = 0; y < STG; y++) if (rnd() < 0.5) put(red, x, y, 0.7 * n);
+      if (x >= 0 && x < W) for (let y = 0; y < STG; y++) if (rnd() < 0.5) put(air, x, y, (s.reduceMotion ? 0.7 : 0.4) * n);
     }
   }
 
-  // ---- ripples: amber rings from the pointer and from the radio's edge on every lock ----
-  function ripple(x: number, y: number, t0: number, strength: number, max: number) {
-    ripples.push({ x, y, t0, s: strength, max });
-    if (ripples.length > MAX_RIPPLES) ripples.shift();
+  // ---- the wall's surface (src/lib/waves.ts): the pointer draws a wake along its way, a press on empty wall
+  // drops a stone, and the signal and the music's bass come in from the radio's side ----
+  /** Drops something `r` LEDs wide on the surface, to the measure of the stage: a phone's shallow strip would be
+   * all wave, and no picture. */
+  function drop(x: number, y: number, r: number, force: number) {
+    const calm = Math.min(1, STG / BASIN);
+    waves?.drop(x, y, Math.max(1.2, r * calm), force * calm * calm);
   }
-  function drawRipples(now: number) {
-    let n = 0;
-    for (const r of ripples) {
-      const R = Math.max(0, now - r.t0) * RIPPLE_GROWTH;
-      if (R > r.max) continue;
-      const a = r.s * (1 - R / r.max);
-      const step = 1.2 / Math.max(4, R);
-      for (let q = 0; q < Math.PI * 2; q += step) put(amber, r.x + Math.cos(q) * R, r.y + Math.sin(q) * R, a);
-      ripples[n++] = r;
-    }
-    ripples.length = n;
-  }
-  const fromPointer = (e: PointerEvent, strength: number, max: number) => {
-    if (s.reduceMotion || !W || !visible) return;
-    const r = box.getBoundingClientRect();
-    ripple((e.clientX - r.left) / P, (e.clientY - r.top) / P, performance.now(), strength, max);
-    wake();
-  };
+  const fromRadio = ([r, force]: number[], share = 1) => drop(document.dir === 'rtl' ? W - 1 : 0, STG * 0.45, r, force * share);
+  const wet = () => !s.reduceMotion && !!W && visible;
   program.addEventListener(
     'pointermove',
     (e) => {
-      if (byeAt >= 0 || s.near.scene === 'capri') {
-        const r = box.getBoundingClientRect();
-        pointer = { x: (e.clientX - r.left) / P, y: (e.clientY - r.top) / P, at: performance.now() };
-      }
-      if (e.timeStamp - lastRipple < 140) return;
-      lastRipple = e.timeStamp;
-      fromPointer(e, 0.45, 9);
+      if (!wet()) return;
+      const b = box.getBoundingClientRect();
+      const now = performance.now();
+      const x = (e.clientX - b.left) / P;
+      const y = (e.clientY - b.top) / P;
+      pointer = { x, y, at: now };
+      // A pointer that comes back after a while (or from outside) starts a new wake where it is.
+      if (!wakeFrom || now - wakeFrom.at > 200) wakeFrom = { x, y, at: now };
+      const dx = x - wakeFrom.x;
+      const dy = y - wakeFrom.y;
+      const steps = Math.floor(Math.hypot(dx, dy) / WAKE_STEP);
+      wakeFrom.at = now;
+      if (!steps) return;
+      for (let i = 1; i <= Math.min(steps, 24); i++) drop(wakeFrom.x + (dx * i) / steps, wakeFrom.y + (dy * i) / steps, WAKE[0], WAKE[1]);
+      wakeFrom = { x, y, at: now };
+      wake();
     },
     { passive: true },
   );
-  // A press on empty wall (not a control, not the panel) sends a big ring.
   program.addEventListener('pointerdown', (e) => {
-    if (!(e.target as Element | null)?.closest?.('a, button, input, [tabindex], .panel')) fromPointer(e, 1, 40);
+    if (!wet() || (e.target as Element | null)?.closest?.('a, button, input, [tabindex], .panel')) return;
+    const b = box.getBoundingClientRect();
+    drop((e.clientX - b.left) / P, (e.clientY - b.top) / P, PRESS[0], PRESS[1]);
+    wake();
   });
+  /** The music's bass pushes the surface from the radio's side, harder the more it stands out. */
+  function kick(now: number) {
+    const b = s.audio.bins.length ? (s.audio.bins[0] + s.audio.bins[1]) / 510 : 0;
+    const over = b - bass;
+    bass += over * 0.12;
+    if (over < KICK_RISE || now - kickAt < KICK_GAP_MS) return;
+    kickAt = now;
+    fromRadio(KICK, Math.min(1, over / 0.25));
+  }
 
   // ---- the music (Ahmed, 2026-12-02): an equaliser along the stage's last SPEC rows. Bars two LEDs wide, a
   // gap between them, mirrored about the middle: the bass in the centre, the treble out to both edges. Each
@@ -1024,8 +1065,8 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
       const h = Math.max(0, Math.min(SPEC, Math.round(Math.pow(bins[i] / peaks[i], 2.2) * SPEC)));
       for (let y = 0; y < h; y++) {
         const v = y === h - 1 ? SPECTRUM_TOP : SPECTRUM_V;
-        put(amber, b * 3, STG - 1 - y, v);
-        put(amber, b * 3 + 1, STG - 1 - y, v);
+        put(airAmber, b * 3, STG - 1 - y, v);
+        put(airAmber, b * 3 + 1, STG - 1 - y, v);
       }
     }
   }
@@ -1246,13 +1287,12 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     const hi = Math.round(mid + half);
     for (let y = 0; y < H; y++) {
       if (y >= lo && y <= hi && y < STG) continue;
-      red.fill(0, y * W, (y + 1) * W);
-      amber.fill(0, y * W, (y + 1) * W);
+      for (const B of [red, amber, air, airAmber]) B.fill(0, y * W, (y + 1) * W);
     }
     const v = 1 - 0.4 * e;
     for (let x = 0; x < W; x++) {
-      put(red, x, lo, v);
-      put(red, x, hi, v);
+      put(air, x, lo, v);
+      put(air, x, hi, v);
     }
   }
 
@@ -1260,46 +1300,108 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
   function compose(time: number, now: number, still: boolean) {
     rtl = document.dir === 'rtl';
     const st = s.near;
+    // The dial turns the picture (cloud.ts), so with motion a scene is always drawn whole; the still frame dims it.
     const weight = s.locked ? 1 : s.strength * 0.6;
+    const w = still ? weight : 1;
     // The image starts loading as the dial approaches; until it is ready the band animation stands in.
-    const bb = st.billboard && s.strength > 0 ? billboard(st.billboard, !!st.logo) : null;
+    const bb = st.billboard ? billboard(st.billboard, !!st.logo, s.strength > 0) : null;
     const helloT = (now - s.helloAt) / 1000;
-    if (s.waiting) {
-      powerSign(time, still, now);
-      return;
-    }
-    if (!still && helloT < HELLO_MS / 1000) {
-      hello(helloT, now);
-      drawRipples(now);
-      return;
-    }
+    if (s.waiting) return powerSign(time, still);
+    if (!still && helloT < HELLO_MS / 1000) return turn(hello(helloT));
+    // A scene waits at its beginning until its station locks.
+    const sec = fresh ? 0 : time - sceneAt;
     if (s.end) {
       // The goodbye stands in for the band animation; once over, it plays again after a pause.
       if (byeAt >= 0 && !goodbye((now - byeAt) / 1000, still)) byeAt = now + BYE_PAUSE_MS;
-    } else if (s.locked && bb) drawBillboard(bb, weight, now, still, !!st.roll);
-    else if (st.scene === 'camera') camera(still ? STILL_CAMERA_S : time - sceneAt, weight, now, still);
-    else if (st.scene === 'capri') capri(still ? CAPRI_BUILD_S + STILL_T[4] : time - sceneAt, weight, still);
-    else if (st.scene === 'jarvis') graph(time - sceneAt, weight, now, still);
-    else if (st.scene === 'morse') morseTape(!s.locked ? -1 : still ? stillUnits(timeline(st.morse ?? '')) : (now - s.lockAt) / MORSE.unitMs, weight);
-    else bands[st.row](time, weight);
+    } else if (bb && (s.locked || !still)) drawBillboard(bb, w, still || fresh || !st.roll ? null : (now - rollAtMs) / 1000);
+    else if (st.scene === 'camera') camera(still ? STILL_CAMERA_S : sec, w, still);
+    else if (st.scene === 'capri') capri(still ? STILL_T[4] : sec, w, still);
+    else if (st.scene === 'jarvis') graph(sec, w, still);
+    else if (st.scene === 'morse') morseTape((still ? !s.locked : fresh) ? -1 : still ? stillUnits(timeline(st.morse ?? '')) : (now - s.lockAt) / MORSE.unitMs, w);
+    else bands[st.row](time, w);
     noise(s.locked || s.end ? 0 : 1 - weight);
     if (still) return;
-    drawRipples(now);
-    if (s.audio.playing) spectrum();
+    const k = Math.min(1, Math.max(0, (now - turnInAt) / ARRIVE_MS));
+    turn((s.end ? END : st.freq) - s.f + TURN_IN * (1 - k) ** 3);
+    if (s.audio.playing) {
+      spectrum();
+      kick(now);
+    }
   }
 
-  // ---- buffers to canvas: amber over red, alpha = brightness (times g: the station fading in after the
-  // hello); uploaded only when a pixel changed ----
-  function paint(g = 1) {
+  /** The picture turns in without the dial: from TURN_IN off, over ARRIVE_MS. */
+  function turnIn(now: number) {
+    turnInAt = now;
+    turnedAt = TURN_IN;
+  }
+
+  /** Turns the stage's picture into its cloud, its station `u` MHz up the dial; on the station it is the picture. */
+  function turn(u: number) {
+    cloudy = Math.abs(u) > CLOUD.still;
+    if (cloudy && cloud) {
+      loose.fill(0, 0, STG * W);
+      looseAmber.fill(0, 0, STG * W);
+      drawCloud(cloud, red, loose, looseAmber, STG, u, turnedAt);
+      drawCloud(cloud, amber, looseAmber, looseAmber, STG, u, turnedAt);
+    }
+    turnedAt = u;
+  }
+
+  /** The cell whose light shows at x, y where the surface slopes by dx, dy. */
+  function bent(x: number, y: number, dx: number, dy: number): number {
+    const sx = x + Math.max(-BEND_MAX, Math.min(BEND_MAX, Math.round(dx * BEND)));
+    const sy = y + Math.max(-BEND_MAX, Math.min(BEND_MAX, Math.round(dy * BEND)));
+    return Math.max(0, Math.min(STG - 1, sy)) * W + Math.max(0, Math.min(W - 1, sx));
+  }
+
+  // ---- buffers to canvas: the picture, bent by the surface, under what is in the air; amber over red, alpha =
+  // brightness; uploaded only when a pixel changed ----
+  function paint(rows = H) {
     if (!image) return;
+    const z = waves?.live ? waves.z : null;
+    // Below the stage a picture is not a cloud (its rows are few and faint there): it goes as its station does.
+    const below = cloudy ? Math.max(0, 1 - Math.abs(turnedAt) / CLOUD.soft) : 1;
+    const picture = cloudy ? loose : red;
+    const pictureAmber = cloudy ? looseAmber : amber;
     let changed = false;
-    for (let i = 0; i < N; i++) {
-      const a = amber[i] * g;
-      const r = red[i] * g;
-      const px = a > OFF ? (alpha(a) | AMBER) >>> 0 : r > OFF ? (alpha(r) | LIT) >>> 0 : 0;
-      if (px !== pixels[i]) {
-        pixels[i] = px;
-        changed = true;
+    for (let y = 0, i = 0; y < rows; y++) {
+      const stage = y < STG;
+      const bends = z !== null && !cloudy && y > 0 && y < STG - 1;
+      for (let x = 0; x < W; x++, i++) {
+        let r: number;
+        let a: number;
+        if (stage) {
+          let j = i;
+          if (bends && x > 0 && x < W - 1) {
+            const dx = z![i + 1] - z![i - 1];
+            const dy = z![i + W] - z![i - W];
+            if (dx > FLAT || dx < -FLAT || dy > FLAT || dy < -FLAT) j = bent(x, y, dx, dy);
+          }
+          r = picture[j];
+          a = pictureAmber[j];
+          if (air[i] > r) r = air[i];
+          if (airAmber[i] > a) a = airAmber[i];
+          if (z) {
+            const h = z[i];
+            // A trough dims the picture; a crest brightens it, and lights the dark LEDs beside it.
+            if (h < 0) {
+              const dim = Math.max(0.35, 1 + h * TROUGH);
+              r *= dim;
+              a *= dim;
+            } else if (h > CREST_FROM) {
+              if (r > OFF && a <= OFF) r = Math.min(1, r + h);
+              else a = Math.max(a, Math.min(CREST_MAX, (h - CREST_FROM) * CREST));
+            }
+          }
+        } else {
+          r = red[i] * below;
+          a = amber[i] * below;
+        }
+        const px = a > OFF ? (alpha(a) | AMBER) >>> 0 : r > OFF ? (alpha(r) | LIT) >>> 0 : 0;
+        if (px !== pixels[i]) {
+          pixels[i] = px;
+          changed = true;
+        }
       }
     }
     if (changed) ctx!.putImageData(image, 0, 0);
@@ -1314,7 +1416,7 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
 
     if (motion !== !s.reduceMotion) {
       motion = !s.reduceMotion;
-      ripples.length = 0;
+      if (N) (waves = createWaves(W, H)).resize(STG);
       dirty = true;
     }
     // A new song's colour: glide to it (at once with reduced motion).
@@ -1337,13 +1439,26 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
 
     // The signal arrives from the radio's side of the wall (the right side in a right-to-left page), on a
     // lock and at the end of the dial, where the goodbye begins.
-    const arrive = () => motion && visible && ripple(document.dir === 'rtl' ? W - 1 : 0, H * 0.45, now, 0.9, W * 0.9);
+    const arrive = () => motion && visible && fromRadio(ARRIVAL);
     if (s.locked !== locked) {
       locked = s.locked;
-      revealAt = -1;
-      sceneAt = t;
-      fired = -1;
       if (locked) arrive();
+    }
+    // Another picture on the wall: the hello, a station's, the goodbye. A station's scene and roll begin when it
+    // locks; after the hello its picture turns in on its own, as the panel arrives (main.ts, data-arrive).
+    const greeting = motion && now - s.helloAt < HELLO_MS;
+    const id = greeting ? HELLO_ID : s.end ? END_ID : s.near.id;
+    if (id !== shown) {
+      turnedAt = greeting ? 0 : (s.end ? END : s.near.freq) - s.f;
+      if (shown === HELLO_ID) turnIn(now);
+      shown = id;
+      fresh = true;
+      fired = -1;
+    }
+    if (fresh && s.locked && !greeting) {
+      fresh = false;
+      sceneAt = t;
+      rollAtMs = now - ROLL.in * 1000; // it stands in place already
     }
     const fullNow = s.end || s.waiting || now - s.helloAt < HELLO_MS;
     if (fullNow !== full) {
@@ -1370,8 +1485,8 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
       if (key === stillKey && !dirty) return false;
       stillKey = key;
       dirty = false;
-      red.fill(0);
-      amber.fill(0);
+      for (const B of [red, amber, air, airAmber]) B.fill(0);
+      cloudy = false;
       rnd = seeded(7);
       compose(STILL_T[s.near.row], now, true);
       rnd = Math.random;
@@ -1394,23 +1509,31 @@ export function createWall(program: HTMLElement, s: RadioState, wake: () => void
     // Everything fades out over a few frames, except the ME words, the scenes, CONTACT's and CAPRI's bubbles
     // (both colours) and the goodbye: they are redrawn whole every frame, so a letter, a bubble or an eye that
     // moves on leaves no trail of dim dots (the stage's rows above the music's bars). JARVIS's amber flights
-    // and recalls keep their fading trails.
+    // and recalls keep their fading trails. What is in the air always fades.
     const d = Math.pow(DECAY, step / FRAME_MS);
     const rows = (STG - SPEC) * W;
     const chatting = (s.near.row === 4 || s.near.scene === 'capri') && !s.end;
     const crisp = ((s.near.row === 0 || chatting) && !s.near.billboard) || s.near.scene || s.near.roll || byeAt >= 0 || s.waiting || now - s.helloAt < HELLO_MS ? rows : 0;
     const crispAmber = chatting ? rows : 0;
-    for (let i = 0; i < N; i++) {
+    if (!s.near.scene && (s.near.row === 2 || s.near.row === 3)) deep = DEEP_FRAMES;
+    else if (deep > 0) deep--;
+    const reach = deep > 0 ? H : STG;
+    for (let i = 0; i < reach * W; i++) {
       const r = i < crisp ? 0 : red[i] * d;
       const a = i < crispAmber ? 0 : amber[i] * d;
       red[i] = r < 0.01 ? 0 : r;
       amber[i] = a < 0.01 ? 0 : a;
     }
+    // The air is the stage's: below it there is neither static nor music.
+    for (let i = 0; i < STG * W; i++) {
+      air[i] = air[i] < 0.02 ? 0 : air[i] * d;
+      airAmber[i] = airAmber[i] < 0.02 ? 0 : airAmber[i] * d;
+    }
+    waves?.step(step);
+    cloudy = false;
     compose(t, now, false);
     if (now - s.wakeAt < WAKE_MS && now - s.helloAt >= HELLO_MS) opening(Math.max(0, now - s.wakeAt) / WAKE_MS);
-    // Just after the hello the station's animation fades in, as the panel arrives (main.ts, data-arrive).
-    const ak = (now - s.helloAt - HELLO_MS) / ARRIVE_MS;
-    paint(ak >= 0 && ak < 1 ? ak * ak * (3 - 2 * ak) : 1);
+    paint(reach);
     return true;
   };
 }

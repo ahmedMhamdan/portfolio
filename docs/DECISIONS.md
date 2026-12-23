@@ -2,6 +2,18 @@
 
 Newest first. Each entry: context, decision, rationale, consequences. Do not reopen a decision without Ahmed.
 
+## 2026-12-23: The dial turns the wall's picture, and the wall has a surface
+
+- **Context:** Ahmed asked for a visual improvement: "make the animations better maybe just do something cool go ahead". The wall's scenes were already strong; what happened between them was not. Tuning dimmed a picture into random specks and revealed the next one, and the pointer drew thin circles that cut holes in the letters.
+- **Decision:**
+  1. **The cloud.** A station's picture is a cloud of lights at different depths that lines up only at its own frequency. The dial turns the cloud: a picture comes apart as the needle leaves, and the next one turns in and falls into place. It follows the dial, not a clock, so the knob does it by hand, forwards and back. It replaces the billboards' top-down reveal, CAPRI's own gathering and most of the random specks.
+  2. **The surface.** The drawn rings are now real waves: they spread, cross, bounce off the stage's edges and bend the picture they pass under. The pointer, a press, every lock and the music's bass make them.
+  3. **The hello.** The eyes' smile comes apart into the same loose lights, which turn in as the first station's picture (before: a fade out and a fade in).
+- **Rationale:** both parts say what the site says already: a picture is there only when you are tuned to it, and a signal is a wave. Every scene gets them without being redrawn. The look at rest, the panel, the radio and the colours do not change.
+- **Choices made without asking** (Ahmed can change them): all the numbers (`docs/design/direction.md`, "LED wall"); a scene waits at its beginning until its station locks; JARVIS's graph lines up with its hubs and 14 notes already there; the waves stay on the stage, off the panel and the footer's text.
+- **Found on the way:** the power sign's flash after the press (2026-12-03) was never visible, because the wall stayed hidden during the LCD's segment test. It shows now.
+- **Consequences:** reduced motion is unchanged: no cloud, no waves. On Ahmed's laptop on Power saver, without a graphics card (headless), tuning runs at the old build's frame rate (28.7 and 28.0 fps over 44 key presses each) with about 1 ms more script per frame; at rest it holds 60 fps. To pay for it, a frame no longer walks the rows below the stage unless SECURITY or POETRY & WRITING lights them. The client script is 34.3 KB gzip (was 32.6; budget 40). `npm test` has 98 tests. Ahmed asked for it to go live on 2026-12-24.
+
 ## 2026-12-20 — Cloudflare Pages hosts the portfolio
 
 Ahmed wanted hosting and releases independent of GitHub Actions. Cloudflare Pages serves https://ahmedhamdan.pages.dev/ from project `ahmedhamdan`. The GitHub profile links there. No custom domain or DNS change was needed.

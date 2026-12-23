@@ -259,6 +259,11 @@ button {
   html[data-boot='full'] .wall canvas {
     transition: none;
   }
+  /* The hello starts with the press: the power sign's flash shows while the LCD runs its segment test. */
+  html[data-hello] .wall canvas {
+    opacity: 1;
+    animation: none;
+  }
 }
 @keyframes power-failsafe {
   to {
